@@ -47,6 +47,7 @@ from ..exceptions import (
     HikUnreachableError,
     HikXMLError,
 )
+from ._transport import TimedAdapter
 from ..models import ChannelInfo, DeviceInfo, LineDetectionConfig, NetworkConfig
 
 logger = logging.getLogger(__name__)
@@ -124,6 +125,9 @@ class IsapiClient:
         self.rtsp_port = rtsp_port
 
         self._session = requests.Session()
+        self._transport = TimedAdapter()
+        self._session.mount("http://", self._transport)
+        self._session.mount("https://", self._transport)
         # Hikvision firmwares vary: some use Digest, older ones Basic.
         # Try Digest first; fall back to Basic on a 401 with WWW-Authenticate
         # advertising Basic.
@@ -145,6 +149,11 @@ class IsapiClient:
             pass
 
     # ---- low-level request ----
+    @property
+    def connect_seconds(self) -> float:
+        """Seconds this client has spent opening connections so far."""
+        return self._transport.connect_seconds
+
     @property
     def base_url(self) -> str:
         return f"{self.scheme}://{self.host}:{self.port}"
