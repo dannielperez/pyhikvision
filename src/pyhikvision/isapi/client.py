@@ -43,10 +43,12 @@ from ..exceptions import (
     HikAuthError,
     HikError,
     HikHTTPError,
+    HikTimeoutError,
     HikUnsupportedPasswordEncodingError,
     HikUnreachableError,
     HikXMLError,
 )
+from ._transport import TimedAdapter
 from ..models import ChannelInfo, DeviceInfo, LineDetectionConfig, NetworkConfig
 
 logger = logging.getLogger(__name__)
@@ -88,6 +90,11 @@ def _requires_salted_password_upload(value: object) -> bool:
         return False
 
 
+def _transport_error(exc: Exception) -> type[HikUnreachableError]:
+    timed_out = isinstance(exc, RequestsTimeout)
+    return HikTimeoutError if timed_out else HikUnreachableError
+
+
 class IsapiClient:
     """Hikvision ISAPI client.
 
@@ -124,6 +131,9 @@ class IsapiClient:
         self.rtsp_port = rtsp_port
 
         self._session = requests.Session()
+        self._transport = TimedAdapter()
+        self._session.mount("http://", self._transport)
+        self._session.mount("https://", self._transport)
         # Hikvision firmwares vary: some use Digest, older ones Basic.
         # Try Digest first; fall back to Basic on a 401 with WWW-Authenticate
         # advertising Basic.
@@ -145,6 +155,11 @@ class IsapiClient:
             pass
 
     # ---- low-level request ----
+    @property
+    def connect_seconds(self) -> float:
+        """Seconds this client has spent opening connections so far."""
+        return self._transport.connect_seconds
+
     @property
     def base_url(self) -> str:
         return f"{self.scheme}://{self.host}:{self.port}"
@@ -175,7 +190,7 @@ class IsapiClient:
                 return configured
             remaining = deadline - time.monotonic()
             if remaining <= 0:
-                raise HikUnreachableError(f"{method} {url}: deadline expired")
+                raise HikTimeoutError(f"{method} {url}: deadline expired")
             return min(configured, remaining)
 
         try:
@@ -190,7 +205,7 @@ class IsapiClient:
                 stream=stream,
             )
         except (RequestsConnectionError, RequestsTimeout) as exc:
-            raise HikUnreachableError(f"{method} {url}: {exc}") from exc
+            raise _transport_error(exc)(f"{method} {url}: {exc}") from exc
 
         if resp.status_code == 401:
             # Try Basic auth fallback once
@@ -207,7 +222,7 @@ class IsapiClient:
                     stream=stream,
                 )
             except (RequestsConnectionError, RequestsTimeout) as exc:
-                raise HikUnreachableError(f"{method} {url}: {exc}") from exc
+                raise _transport_error(exc)(f"{method} {url}: {exc}") from exc
             if resp.status_code == 401:
                 resp.close()
                 raise HikAuthError(f"401 from {url} (digest+basic both failed)")

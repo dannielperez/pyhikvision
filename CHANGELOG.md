@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- `HikClient.connect_seconds` and `IsapiClient.connect_seconds`: the time spent opening TCP and TLS
+  connections, failed attempts included, so a caller can tell a slow network from a slow recorder.
+  Requests, retries and timeouts are unchanged. Connections through a proxy are not timed.
+- `HikTimeoutError`, a kind of `HikUnreachableError`, when a connection or answer took too long.
+
 ### Fixed
 - **RTSP capture now respects the recorder's advertised stream inventory.**
   `snapshot_rtsp(stream="auto")` selects an enabled substream when present and

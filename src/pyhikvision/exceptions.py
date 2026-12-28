@@ -31,3 +31,7 @@ class HikXMLError(HikError):
 
 class HikUnreachableError(HikError):
     """TCP connection to camera/NVR failed."""
+
+
+class HikTimeoutError(HikUnreachableError):
+    """The device did not accept a connection, or did not answer, in time."""

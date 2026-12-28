@@ -73,6 +73,11 @@ class HikClient:
         if hasattr(self._impl, "close"):
             self._impl.close()
 
+    @property
+    def connect_seconds(self) -> float:
+        """Seconds spent opening connections; 0 when the backend cannot tell."""
+        return getattr(self._impl, "connect_seconds", 0.0)
+
     # ---- delegated API (ISAPI surface) ----
     def device_info(self) -> DeviceInfo:
         return self._impl.device_info()
