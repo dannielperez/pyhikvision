@@ -6,7 +6,7 @@ Public API:
     batch_set_ip     — parallel IP-change helper for migrations
     DeviceInfo, NetworkConfig, LineDetectionConfig — dataclasses
     HikError, HikAuthError, HikHTTPError, HikUnsupportedPasswordEncodingError,
-    HikXMLError, HikUnreachableError
+    HikXMLError, HikUnreachableError, HikTimeoutError
 """
 
 from .client import HikClient
@@ -14,6 +14,7 @@ from .exceptions import (
     HikAuthError,
     HikError,
     HikHTTPError,
+    HikTimeoutError,
     HikUnsupportedPasswordEncodingError,
     HikUnreachableError,
     HikXMLError,
@@ -37,5 +38,6 @@ __all__ = [
     "HikUnsupportedPasswordEncodingError",
     "HikXMLError",
     "HikUnreachableError",
+    "HikTimeoutError",
     "__version__",
 ]

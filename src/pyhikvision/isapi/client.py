@@ -43,6 +43,7 @@ from ..exceptions import (
     HikAuthError,
     HikError,
     HikHTTPError,
+    HikTimeoutError,
     HikUnsupportedPasswordEncodingError,
     HikUnreachableError,
     HikXMLError,
@@ -87,6 +88,11 @@ def _requires_salted_password_upload(value: object) -> bool:
         return int(value) > 0
     except (TypeError, ValueError):
         return False
+
+
+def _transport_error(exc: Exception) -> type[HikUnreachableError]:
+    timed_out = isinstance(exc, RequestsTimeout)
+    return HikTimeoutError if timed_out else HikUnreachableError
 
 
 class IsapiClient:
@@ -184,7 +190,7 @@ class IsapiClient:
                 return configured
             remaining = deadline - time.monotonic()
             if remaining <= 0:
-                raise HikUnreachableError(f"{method} {url}: deadline expired")
+                raise HikTimeoutError(f"{method} {url}: deadline expired")
             return min(configured, remaining)
 
         try:
@@ -199,7 +205,7 @@ class IsapiClient:
                 stream=stream,
             )
         except (RequestsConnectionError, RequestsTimeout) as exc:
-            raise HikUnreachableError(f"{method} {url}: {exc}") from exc
+            raise _transport_error(exc)(f"{method} {url}: {exc}") from exc
 
         if resp.status_code == 401:
             # Try Basic auth fallback once
@@ -216,7 +222,7 @@ class IsapiClient:
                     stream=stream,
                 )
             except (RequestsConnectionError, RequestsTimeout) as exc:
-                raise HikUnreachableError(f"{method} {url}: {exc}") from exc
+                raise _transport_error(exc)(f"{method} {url}: {exc}") from exc
             if resp.status_code == 401:
                 resp.close()
                 raise HikAuthError(f"401 from {url} (digest+basic both failed)")
